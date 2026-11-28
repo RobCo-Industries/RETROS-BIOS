@@ -72,14 +72,35 @@ The key window test checks lower bounds only: a window with no key lasts at leas
 
 The checklist for the whole terminal chain lives in UOS: see its [hardware checklist](https://github.com/RobCo-Industries/UOS/blob/master/docs/TESTING.md#hardware-checklist). UOS's `make bootdir` writes the files of a real card for the chain, with `RETROS.IMG` and `boot/BOOT.CFG` from this repository. See [A real card](https://github.com/RobCo-Industries/UOS/blob/master/docs/BUILD.md#a-real-card) in UOS.
 
-No row has run on a board yet. The results live with the checklist in UOS.
+This stage's row has run on a board once, on 2026-11-27, on a Raspberry Pi Zero W with a serial adapter and no screen. Its markers came in four boots of four. Nobody checked the screen or listened for the beep, and the self test reported one fault: see [The RNG probe on a board](#the-rng-probe-on-a-board). The full result lives with the checklist in UOS, under its [results](https://github.com/RobCo-Industries/UOS/blob/master/docs/TESTING.md#results).
 
 This stage owns one row:
 
-| Do | Proof on the serial console |
-|---|---|
-| Power on and wait | The self test table and the power-on beep. `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=beep state=played`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` |
+| Do | Proof on the serial console | Result |
+|---|---|---|
+| Power on and wait | The self test table and the power-on beep. `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=beep state=played`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` | In part, 2026-11-27, at `71c24f3`. Every marker came in four boots of four. Not checked: the self test table on a screen, the beep by ear. The `rng` probe failed. |
 
 `test_boot.py` checks these markers in order in QEMU, and `test_settings.py` checks `beep` in `ev=settings`. Only a board shows the Pi firmware, `config.txt`, the real card and the beep you hear. QEMU plays no sound.
 
 Two tools help on a board. The [emergency shell](USER_MANUAL.md#the-emergency-shell) opens from a key in the key window or after a boot error. The [diagnostics](USER_MANUAL.md#diagnostics) run from the shell with `DIAG ALL`.
+
+### The RNG probe on a board
+
+On 2026-11-27 a Raspberry Pi Zero W rev 1.1 ran the BIOS at `71c24f3`, built on RobCo-Core `300e5a3`. The self test reported the generator as failed in each of four boots:
+
+```
+@RC stage=bios ev=post name=rng result=fail rc=-2
+  RNG      FAILED error -2
+POST: 6 OK, 1 FAILED, 1 ABSENT
+@RC stage=bios ev=post_done result=ok ok=6 fail=1 absent=1 skipped=0 us=495694
+```
+
+`-2` is the library's `RNG_ERR_TIMEOUT`. The probe does not stop the boot, so the BIOS loaded the next stage each time. One boot has time stamps from the computer on the serial line. There the `rng` line came 0.37 s after the line before it.
+
+At that commit the probe started the generator and read it at once, and the library gave up after a million status reads. A real generator gives no word while it warms up. That is the likely cause. It is not proven.
+
+The BIOS has changed since. It starts the generator in step 1, before the self test, and the library, now at `9f45fcc`, waits for a word by time, up to 3 s. The `rng` marker now carries `us` and `since_us`.
+
+That change has not run on a board. No run has shown this BIOS get a random word on a real board. On the next run, read `ev=post name=rng`. `result=ok rc=0` closes this. Write down `us` and `since_us` either way.
+
+The same run showed one more thing about a marker. `ev=post name=video result=ok` came with no screen connected. So that marker does not prove a picture.
