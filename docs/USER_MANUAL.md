@@ -2,7 +2,7 @@
 
 This manual is for a person with a Raspberry Pi, an SD card and a serial cable.
 
-Nothing here is validated on real hardware yet. Every behaviour below was seen in QEMU only.
+One run on a real board has booted through this BIOS, with a serial line and no screen: see the [hardware checklist](TESTING.md#hardware-checklist). Every other behaviour below was seen in QEMU only.
 
 ## What RETROS-BIOS is
 
