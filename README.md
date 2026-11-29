@@ -10,7 +10,7 @@ It is built on [RobCo-Core](https://github.com/RobCo-Industries/RobCo-Core), a s
 - Runs a power-on self test, reads its settings from `/ROBCO/BOOT.CFG`, loads `MFBOOT.SYS` or the backup `MFBOOT.BAK` and hands off with the boot info.
 - On a failure it shows the error and opens the emergency shell. A key in the key window opens it too. The shell has 12 commands and eight diagnostics.
 - A stopped timer halts the BIOS in an idle loop that answers the maintenance port.
-- One run on a real board, a Raspberry Pi Zero W on 2026-11-27, with a serial line and no screen. The BIOS booted and handed off in four boots of four, and its self test reported the RNG as failed. Nothing else is checked on hardware. The checklist and the result are in [docs/TESTING.md](docs/TESTING.md#hardware-checklist).
+- Two runs on a real board, a Raspberry Pi Zero W. On 2026-11-27, with a serial line and no screen, the BIOS booted and handed off in four boots of four, and its self test reported the RNG as failed. On 2026-11-28, with a monitor, the self test reported no fault in three boots, the RNG probe passed, and a person saw the self test table on the screen. Nobody has listened for the beep. Nothing else is checked on hardware. The checklist and the results are in [docs/TESTING.md](docs/TESTING.md#hardware-checklist).
 
 ## Build, run, test
 

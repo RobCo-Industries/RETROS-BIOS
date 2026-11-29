@@ -72,13 +72,13 @@ The key window test checks lower bounds only: a window with no key lasts at leas
 
 The checklist for the whole terminal chain lives in UOS: see its [hardware checklist](https://github.com/RobCo-Industries/UOS/blob/master/docs/TESTING.md#hardware-checklist). UOS's `make bootdir` writes the files of a real card for the chain, with `RETROS.IMG` and `boot/BOOT.CFG` from this repository. See [A real card](https://github.com/RobCo-Industries/UOS/blob/master/docs/BUILD.md#a-real-card) in UOS.
 
-This stage's row has run on a board once, on 2026-11-27, on a Raspberry Pi Zero W with a serial adapter and no screen. Its markers came in four boots of four. Nobody checked the screen or listened for the beep, and the self test reported one fault: see [The RNG probe on a board](#the-rng-probe-on-a-board). The full result lives with the checklist in UOS, under its [results](https://github.com/RobCo-Industries/UOS/blob/master/docs/TESTING.md#results).
+This stage's row has run on a board in two runs, each on a Raspberry Pi Zero W. On 2026-11-27 the board had a serial adapter and no screen. Every marker came in four boots of four, and the self test reported one fault, the `rng` probe. On 2026-11-28 the board had a monitor. The self test reported no fault in three boots, the `rng` probe passed, and a person saw the self test table on the screen. Nobody has listened for the beep. Three records follow the row: [The RNG probe on a board](#the-rng-probe-on-a-board), [The video probe on a board](#the-video-probe-on-a-board) and [The screen on a board](#the-screen-on-a-board). The full results live with the checklist in UOS, under its [results](https://github.com/RobCo-Industries/UOS/blob/master/docs/TESTING.md#results).
 
 This stage owns one row:
 
 | Do | Proof on the serial console | Result |
 |---|---|---|
-| Power on and wait | The self test table and the power-on beep. `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=beep state=played`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` | In part, 2026-11-27, at `71c24f3`. Every marker came in four boots of four. Not checked: the self test table on a screen, the beep by ear. The `rng` probe failed. |
+| Power on and wait | The self test table and the power-on beep. `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=beep state=played`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` | In part. 2026-11-27, at `71c24f3`: every marker came in four boots of four, and the `rng` probe failed. 2026-11-28, at `36572d3`: `ev=post_done result=ok ok=7 fail=0 absent=1` came in three boots, the `rng` probe passed, and a person saw the self test table on a screen. Not checked: the beep by ear. |
 
 `test_boot.py` checks these markers in order in QEMU, and `test_settings.py` checks `beep` in `ev=settings`. Only a board shows the Pi firmware, `config.txt`, the real card and the beep you hear. QEMU plays no sound.
 
@@ -101,6 +101,23 @@ At that commit the probe started the generator and read it at once, and the libr
 
 The BIOS has changed since. It starts the generator in step 1, before the self test, and the library, now at `9f45fcc`, waits for a word by time, up to 3 s. The `rng` marker now carries `us` and `since_us`.
 
-That change has not run on a board. No run has shown this BIOS get a random word on a real board. On the next run, read `ev=post name=rng`. `result=ok rc=0` closes this. Write down `us` and `since_us` either way.
+That change ran on a board on 2026-11-28. A Raspberry Pi Zero W rev 1.1 ran the BIOS at `36572d3`, built on RobCo-Core `9f45fcc`. The probe passed in three boots, `ev=post name=rng result=ok rc=0`, and the self test ended with `ev=post_done result=ok ok=7 fail=0 absent=1`. `since_us`, the time since step 1 started the generator, read 762410, 770557 and 773512. That is about 0.77 s. This closes the fault on this board.
 
-The same run showed one more thing about a marker. `ev=post name=video result=ok` came with no screen connected. So that marker does not prove a picture.
+### The video probe on a board
+
+`ev=post name=video result=ok` came on 2026-11-27 with no screen connected. On 2026-11-28 a monitor was connected, and the probe read the same. So the BIOS reports `video result=ok` with or without a screen, and that marker does not prove a picture.
+
+This finding is open. No change has been made for it.
+
+### The screen on a board
+
+On 2026-11-28 a Raspberry Pi Zero W drove an HDMI monitor through a mini HDMI adapter, with the BIOS at `36572d3`. A person saw the BIOS text and the self test table on the screen. They stood above the boot agent's menu, which the agent draws below the BIOS text.
+
+The monitor locked onto the signal only after the boot sequence had passed. Holding DOWN through power-on stops the agent's countdown and keeps the menu up, with the BIOS text above it.
+
+Not checked on a board:
+
+- The BIOS screen while the BIOS runs, and the key window.
+- The beep by ear.
+- The emergency shell and its `DIAG` commands.
+- Any other monitor.
