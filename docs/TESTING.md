@@ -99,7 +99,7 @@ POST: 6 OK, 1 FAILED, 1 ABSENT
 
 At that commit the probe started the generator and read it at once, and the library gave up after a million status reads. A real generator gives no word while it warms up. That is the likely cause. It is not proven.
 
-The BIOS has changed since. It starts the generator in step 1, before the self test, and the library, now at `9f45fcc`, waits for a word by time, up to 3 s. The `rng` marker now carries `us` and `since_us`.
+The BIOS has changed since. It starts the generator in step 1, before the self test, and the library, from `9f45fcc` on, waits for a word by time, up to 3 s. The `rng` marker now carries `us` and `since_us`.
 
 That change ran on a board on 2026-11-28. A Raspberry Pi Zero W rev 1.1 ran the BIOS at `36572d3`, built on RobCo-Core `9f45fcc`. The probe passed in three boots, `ev=post name=rng result=ok rc=0`, and the self test ended with `ev=post_done result=ok ok=7 fail=0 absent=1`. `since_us`, the time since step 1 started the generator, read 762410, 770557 and 773512. That is about 0.77 s. This closes the fault on this board.
 
