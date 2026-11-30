@@ -30,7 +30,9 @@
  * the mailbox do not use the timer, so a working screen shows OK even
  * when the timer is stopped. Then the timer: the SD card, the RTC and
  * the audio wait on it with deadlines that use the same timer, so a
- * stopped timer would hang them.
+ * stopped timer would hang them. The keyboard comes last, so no
+ * earlier probe moves. It waits on the timer too, and it never stops the
+ * boot.
  */
 enum {
     POST_MEMORY,
@@ -41,6 +43,7 @@ enum {
     POST_RNG,
     POST_RTC,
     POST_AUDIO,
+    POST_KEYBOARD,
     POST_COUNT
 };
 
@@ -113,6 +116,23 @@ unsigned post_fatal_probe(const post_table_t *t);
  * characters. Call it only when post_fatal() is not 0.
  */
 void post_continue_refused(char *buf, size_t size, const post_table_t *t);
+
+/*
+ * The result word of the keyboard marker for the result of
+ * input_kbd_start() and of the last attach: "active" for a start that
+ * returned 0, "absent" for INPUT_ERR_NO_CHIP with KBD_ERR_ABSENT, else
+ * "error".
+ */
+const char *post_kbd_result(int start_rc, int attach_rc);
+
+/*
+ * The keyboard row from the backend's state, an INPUT_KBD_* value, the
+ * start result and the attach result: OK "TCA8418" while active, FAILED
+ * "not answering" while lost, ABSENT "no keyboard chip" for a chip that
+ * did not acknowledge, FAILED "attach error <n>" for another attach
+ * failure, and FAILED "start error <n>" when the start refused.
+ */
+void post_kbd_row(post_item_t *it, int status, int start_rc, int attach_rc);
 
 /* Where the memory test found a fault. */
 typedef struct {

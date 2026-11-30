@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <robco/input.h>
+
 #include "shcmd.h"
 #include "rc_test.h"
 
@@ -464,4 +466,15 @@ TEST(dir_count_line_no_wrap)
     t.dirs = 4294967295u;
     sh_dir_count_line(line, sizeof(line), &t);
     CHECK_STR(line, "4294967295 files, 4294967295 folders, 18446744073709551615 bytes");
+}
+
+/* The shell reads the serial console and the keyboard, no other source. */
+TEST(shell_key_sources)
+{
+    CHECK_EQ(sh_key_source(INPUT_SRC_SERIAL), 1);
+    CHECK_EQ(sh_key_source(INPUT_SRC_KEYBOARD), 1);
+    CHECK_EQ(sh_key_source(INPUT_SRC_GPIO), 0);
+    CHECK_EQ(sh_key_source(INPUT_SRC_SCRIPT), 0);
+    CHECK_EQ(sh_key_source(INPUT_SRC_GPIOX), 0);
+    CHECK_EQ(sh_key_source(9), 0);
 }

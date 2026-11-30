@@ -606,3 +606,8 @@ void sh_dir_count_line(char *buf, size_t size, const sh_dir_totals_t *t)
     u64_decimal(digits, t->bytes);
     k_snprintf(buf, size, "%u files, %u folders, %s bytes", t->files, t->dirs, digits);
 }
+
+int sh_key_source(unsigned source)
+{
+    return source == INPUT_SRC_SERIAL || source == INPUT_SRC_KEYBOARD;
+}
