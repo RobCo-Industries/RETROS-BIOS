@@ -1,7 +1,9 @@
 /*
- * Input backends and the maintenance port. The port is the mini UART
- * script channel: in QEMU it is the second serial port. On hardware the
- * mini UART reaches no pin, see BOARD_SUPPORT.md.
+ * Input backends and the maintenance port. The console and the port
+ * start in step 1. The matrix keyboard starts later, in
+ * bios_kbd_start(), since its bus waits on the timer. The port is the
+ * mini UART script channel: in QEMU it is the second serial port. On
+ * hardware the mini UART reaches no pin, see BOARD_SUPPORT.md.
  *
  * Project commands, besides the library's built-in ones:
  *   state   one line: phase, error, shell_requested, post
@@ -13,9 +15,12 @@
 
 #include <robco/audio.h>
 #include <robco/console.h>
+#include <robco/i2c.h>
 #include <robco/input.h>
+#include <robco/kbd.h>
 #include <robco/klibc.h>
 #include <robco/power.h>
+#include <robco/timer.h>
 #include <robco/uart.h>
 #include <robco/uart_mini.h>
 
@@ -112,6 +117,24 @@ void maint_start(void)
     BIOS_MARK("input serial=%d mini=%d script=%d", serial, mini, script);
 }
 
+void bios_kbd_start(void)
+{
+    uint32_t t0;
+    int i2c;
+
+    if (bios.kbd_started) {
+        return;
+    }
+    bios.kbd_started = 1;
+    t0 = timer_now_ms();
+    i2c = i2c_init(100000);
+    /* Flags 0: a held character key types one character. */
+    bios.kbd_rc = input_kbd_start(&kbd_terminal, 500, 150, 0);
+    BIOS_MARK("keyboard result=%s rc=%d attach=%d i2c=%d ms=%u",
+              post_kbd_result(bios.kbd_rc, input_kbd_attach_rc()), bios.kbd_rc,
+              input_kbd_attach_rc(), i2c, (unsigned)(timer_now_ms() - t0));
+}
+
 void maint_idle(void)
 {
     input_event_t ev;
@@ -129,7 +152,7 @@ void maint_idle(void)
         }
     }
     for (;;) {
-        /* Console keys are read and dropped; script lines are answered. */
+        /* Console and keyboard keys are read and dropped; script lines are answered. */
         (void)input_wait(&ev, 1000);
         audio_poll();
     }

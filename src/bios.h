@@ -54,6 +54,8 @@ typedef struct {
     int mounted;            /* the FAT volume is mounted as "sd" */
     bios_settings_t settings;   /* in force, as of boot */
     const char *cfg_source;     /* BIOS_CFG_PATH or "defaults", as of boot */
+    int kbd_started;        /* bios_kbd_start() ran */
+    int kbd_rc;             /* what input_kbd_start() returned */
 } bios_state_t;
 
 extern bios_state_t bios;
@@ -85,6 +87,12 @@ void shell_set_paging(int on);
 
 /* Starts the input backends and the maintenance port commands. */
 void maint_start(void);
+/*
+ * Starts the matrix keyboard: i2c_init(), then input_kbd_start(), then
+ * one `keyboard` marker. Runs once; a later call returns at once. Waits
+ * on the timer: never call it while bios.timer_bad is set.
+ */
+void bios_kbd_start(void);
 /* Stops for good: answers the maintenance port, never returns. */
 void maint_idle(void) __attribute__((noreturn));
 

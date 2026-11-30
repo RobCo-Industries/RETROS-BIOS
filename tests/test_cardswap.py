@@ -7,7 +7,7 @@ a card and put another one in while the shell runs.
 from retros import (CFG, EMPTY_SD_SLOT, FAST_CFG, PRIMARY, READY, TIMEOUT, booted, card,
                     eject_card, insert_card, mbr_card, one, open_shell, sh, stage2_checks, state)
 
-POST_OK = "POST: 7 OK, 0 FAILED, 1 ABSENT"
+POST_OK = "POST: 7 OK, 0 FAILED, 2 ABSENT"
 VOL_OK = ["SLOT  TYPE  START LBA     BLOCKS  FAT  BOOT",
           "   0  0x0e       2048      30720  yes  *",
           "* is the boot volume."]

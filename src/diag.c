@@ -505,7 +505,7 @@ static void diag_input(diag_out_t *o)
     unsigned n = 0;
     int quit = 0;
 
-    shell_say("Press keys on the console. Q or 10 seconds ends the test.");
+    shell_say("Press keys on the keyboard or the console. Q or 10 seconds ends the test.");
     while (timer_now_us() < end) {
         uint32_t left = (uint32_t)((end - timer_now_us()) / 1000u);
 

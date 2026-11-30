@@ -9,6 +9,8 @@
 #include <robco/fb.h>
 #include <robco/fs.h>
 #include <robco/i2c.h>
+#include <robco/input.h>
+#include <robco/kbd.h>
 #include <robco/klibc.h>
 #include <robco/part.h>
 #include <robco/rng.h>
@@ -304,10 +306,27 @@ static void probe_audio(void)
     mark(POST_AUDIO, extra);
 }
 
+/*
+ * Starts the keyboard on the first run. A later run, from the shell's
+ * POST, starts nothing and reports the state of that moment.
+ */
+static void probe_keyboard(void)
+{
+    char extra[48];
+    int status;
+
+    bios_kbd_start();
+    status = input_kbd_status();
+    post_kbd_row(&bios.post.item[POST_KEYBOARD], status, bios.kbd_rc, input_kbd_attach_rc());
+    k_snprintf(extra, sizeof(extra), "rc=%d attach=%d status=%s", bios.kbd_rc,
+               input_kbd_attach_rc(), input_kbd_status_name(status));
+    mark(POST_KEYBOARD, extra);
+}
+
 /* In table order: the index of each probe is its POST_* number. */
 static void (*const probes[POST_COUNT])(void) = {
     probe_memory, probe_video, probe_timer, probe_sd, probe_fat, probe_rng, probe_rtc,
-    probe_audio,
+    probe_audio, probe_keyboard,
 };
 
 void post_run(void)
