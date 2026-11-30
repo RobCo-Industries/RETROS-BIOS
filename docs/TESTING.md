@@ -13,10 +13,10 @@
 
 | Test | Covers |
 |---|---|
-| `test_bootlines.c` | Every screen line, with numbers at the limits of their types |
+| `test_bootlines.c` | Every screen line, with numbers at the limits of their types, and the `KEYBOARD` rows |
 | `test_settings.c` | Defaults, every key, clamps, bad values, unknown keys, syntax errors |
-| `test_post.c` | The memory test on good memory, a stuck data bit, a stuck bit in one word and a shorted address line. The fatal rules and the counts. The timer probe after a failed memory test, and the shell rule for every memory and timer result. |
-| `test_shcmd.c` | Every command, every bad form, case, no abbreviations, the 71-character limit and its help line, hex and decimal numbers at their limits, the MEM address rules, the hex dump line, the pager count, the `DIR` listing from a fake folder that ends, overflows or fails partway, and the `DIR` count line with byte totals below and above 2^32. No target test checks a total past 4 GiB: that needs a card image over 4 GiB. |
+| `test_post.c` | The memory test on good memory, a stuck data bit, a stuck bit in one word and a shorted address line. The fatal rules and the counts. The timer probe after a failed memory test, and the shell rule for every memory and timer result. The keyboard row for each state of the backend, the result word of the `keyboard` marker, and that the keyboard never stops the boot. |
+| `test_shcmd.c` | Every command, every bad form, case, no abbreviations, the 71-character limit and its help line, hex and decimal numbers at their limits, the MEM address rules, the hex dump line, the pager count, the `DIR` listing from a fake folder that ends, overflows or fails partway, and the `DIR` count line with byte totals below and above 2^32, and the input sources the shell reads. No target test checks a total past 4 GiB: that needs a card image over 4 GiB. |
 | `test_diagcalc.c` | The default `DIAG MEM` window for each board's memory size and around a framebuffer, the allowed windows, the patterns on good memory and with a stuck bit or a shorted address line, the RNG rule at its edges, the timer ppm with exact inputs, its limit and missed ticks, and the SD speed |
 | `test_bootvol.c` | Which MBR entries count as FAT, which one boots, and the release of an earlier volume when the unmount fails |
 | `test_boot.c` | Error codes against `rimg_strerror()`, every error line within 79 columns, the boot fields of the boot info |
@@ -36,6 +36,7 @@
 | `test_cardswap.py` | Card swaps through QMP: a card put in after a boot without a card, pulled out, and put back; a good card in place of one with no FAT volume. Each step runs `POST`, `VOL`, `DIR`, `INFO` or `BOOT`. |
 | `test_settings.py` | `BOOT.CFG` settings take effect, the scheme on screen, the clamp, a bad file, a missing file |
 | `test_post_faults.py` | A failed memory test and a stopped timer, through fault images: the later probes are skipped and the error shows. A failed memory test still runs the timer probe and opens the shell with a warning. A failed memory test with a stopped timer shows `E16`, halts and never prints the prompt. A stopped timer halts, nothing waits on the timer, the maintenance port answers and refuses `shell`. A shell `POST` that finds the timer stopped halts the same way. A shell `POST` that finds a failed memory test keeps the shell open with the warning. Also checks that the shipped image has no fault hook. |
+| `test_keyboard.py` | The matrix keyboard with no chip: the `keyboard` marker and row, a keyboard key opens the shell, a modifier alone opens nothing, commands, erase and history typed on the keyboard, a held key types once, a `key` line types nothing, the shell with no card and after a failed memory test, a shell `POST` starts nothing, `DIAG INPUT` shows keyboard keys |
 | `test_env_hygiene.py` | No test copies the host environment |
 
 The bad images are the test stage with header bytes patched, resealed when the case needs a valid CRC.
@@ -56,9 +57,11 @@ QEMU cannot stop its timer, break its RAM or lose a tick interrupt from outside.
 
 Tests type each line on the PL011 console, serial port 0, as a person would, through `sh()` in `tests/retros.py`. It waits for the line's `shell_cmd` marker and returns the marker and the output lines. It sends the whole line and its Enter in one write. RobCo-Core leaves console bytes in the UART until the input queue has room, and QEMU holds back what the UART cannot take. `open_shell()` waits for `shell ... available=1` and sends `paging off` on the maintenance port. Only `test_pager` keeps the pager on.
 
+QEMU has no model of the TCA8418, so the keyboard start always finds no chip. `test_keyboard.py` types through `kbd <key> <1|0>` lines on the maintenance port, which go through the real layout and keymap. `kbd_lines()` in `tests/retros.py` sends the lines in one write and waits for one reply per line, and `kbd_type()` presses and releases a key per character. `KBD` holds the key numbers. A `wait <ms>` line between two lines holds a key for guest time, so no check depends on host timing.
+
 ## Goldens
 
-`tests/golden/boot_<board>.png`, `error_crc_<board>.png` and `shell_help_<board>.png` are screenshots. The help screen is fixed text: `CLS`, then `HELP`. `ROBCO_UPDATE_GOLDEN=1` rewrites them. Look at the new images before you commit them.
+`tests/golden/boot_<board>.png`, `error_crc_<board>.png` and `shell_help_<board>.png` are screenshots. The boot and error screens show the self test table, so they change with it. The help screen is fixed text: `CLS`, then `HELP`. `ROBCO_UPDATE_GOLDEN=1` rewrites them. Look at the new images before you commit them.
 
 A golden must not show text that depends on the toolchain: sizes, CRCs, build dates, compiler versions. CI runs in a container with its own `arm-none-eabi-gcc`, so the compiled test stage in `tests/stage2` has another size and CRC there than on your machine. The boot golden therefore loads a fixed stage instead: `tests/fixed_stage.py` seals three ARM words with `tools/rimg.py` into `build/fixed_stage.img` at test time. `test_fixed_stage_is_pinned` pins its size, CRC and SHA-256, and the golden test checks that the scenario shows no other image size or CRC. The functional tests keep the compiled stage and compute its expected size and CRC from the file they put on the card.
 
@@ -74,11 +77,14 @@ The checklist for the whole terminal chain lives in UOS: see its [hardware check
 
 This stage's row has run on a board in two runs, each on a Raspberry Pi Zero W. On 2026-11-27 the board had a serial adapter and no screen. Every marker came in four boots of four, and the self test reported one fault, the `rng` probe. On 2026-11-28 the board had a monitor. The self test reported no fault in three boots, the `rng` probe passed, and a person saw the self test table on the screen. Nobody has listened for the beep. Three records follow the row: [The RNG probe on a board](#the-rng-probe-on-a-board), [The video probe on a board](#the-video-probe-on-a-board) and [The screen on a board](#the-screen-on-a-board). The full results live with the checklist in UOS, under its [results](https://github.com/RobCo-Industries/UOS/blob/master/docs/TESTING.md#results).
 
-This stage owns one row:
+This stage owns three rows:
 
 | Do | Proof on the serial console | Result |
 |---|---|---|
 | Power on and wait | The self test table and the power-on beep. `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=beep state=played`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` | In part. 2026-11-27, at `71c24f3`: every marker came in four boots of four, and the `rng` probe failed. 2026-11-28, at `36572d3`: `ev=post_done result=ok ok=7 fail=0 absent=1` came in three boots, the `rng` probe passed, and a person saw the self test table on a screen. Not checked: the beep by ear. |
+
+| Power on with the keyboard on the bus, then with it unplugged | `ev=keyboard result=active` and the row `KEYBOARD OK TCA8418`, then `result=absent` and `KEYBOARD ABSENT`. The boot goes on both times. | Open. Not run on a board. |
+| Press the space bar in the key window, then type `INFO` and `RETURN` on the keyboard | `ev=shell_request source=keyboard`, then `ev=shell_cmd name=info rc=0` | Open. Not run on a board. |
 
 `test_boot.py` checks these markers in order in QEMU, and `test_settings.py` checks `beep` in `ev=settings`. Only a board shows the Pi firmware, `config.txt`, the real card and the beep you hear. QEMU plays no sound.
 
