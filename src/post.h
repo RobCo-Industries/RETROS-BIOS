@@ -134,6 +134,16 @@ const char *post_kbd_result(int start_rc, int attach_rc);
  */
 void post_kbd_row(post_item_t *it, int status, int start_rc, int attach_rc);
 
+/*
+ * The keyboard row of a POST rerun. While the backend says active, it
+ * calls `chip_status` once, such as kbd_status(), which reads INT_STAT
+ * and changes nothing in the chip. If that read fails, the row is FAILED
+ * "not answering". In every other state it reads nothing and the row is
+ * the one of post_kbd_row().
+ */
+void post_kbd_rerun_row(post_item_t *it, int status, int start_rc, int attach_rc,
+                        int (*chip_status)(uint8_t *flags));
+
 /* Where the memory test found a fault. */
 typedef struct {
     uint32_t addr;      /* address of the failing word */

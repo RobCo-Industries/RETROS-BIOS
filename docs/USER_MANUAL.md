@@ -77,7 +77,7 @@ The probes:
 | `AUDIO` | The PWM audio or the trace backend starts | No PWM output |
 | `KEYBOARD` | The TCA8418 keypad scanner of the matrix keyboard answers at I2C address `0x34` | No keypad scanner answers |
 
-The `KEYBOARD` row reads `FAILED` with a reason when the chip answered wrongly or stopped answering. A missing or failed keyboard never stops the boot. The keyboard has not run in any test on hardware. QEMU has no model of the chip, so there the row reads `ABSENT`.
+The `KEYBOARD` row reads `FAILED` with a reason when the chip answered wrongly or stopped answering. `POST` in the shell asks the chip again, so a keyboard unplugged since the boot reads `FAILED not answering`. A missing or failed keyboard never stops the boot. The keyboard has not run in any test on hardware. QEMU has no model of the chip, so there the row reads `ABSENT`.
 
 ## Settings in BOOT.CFG
 

@@ -349,6 +349,62 @@ TEST(keyboard_row_for_each_state)
     CHECK_STR(it.detail, "start error -2");
 }
 
+/* Fakes of the chip's status read for the row of a POST rerun. */
+static int chip_reads;
+
+static int chip_gone(uint8_t *flags)
+{
+    (void)flags;
+    chip_reads++;
+    return KBD_ERR_BUS;
+}
+
+static int chip_fine(uint8_t *flags)
+{
+    *flags = 0;
+    chip_reads++;
+    return 0;
+}
+
+/* A rerun while the backend says active but the chip does not answer. */
+TEST(keyboard_rerun_active_but_chip_gone)
+{
+    post_item_t it;
+
+    chip_reads = 0;
+    post_kbd_rerun_row(&it, INPUT_KBD_ACTIVE, 0, 0, chip_gone);
+    CHECK_EQ(chip_reads, 1);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "not answering");
+}
+
+/* A rerun while the backend says active and the chip answers. */
+TEST(keyboard_rerun_active_and_chip_fine)
+{
+    post_item_t it;
+
+    chip_reads = 0;
+    post_kbd_rerun_row(&it, INPUT_KBD_ACTIVE, 0, 0, chip_fine);
+    CHECK_EQ(chip_reads, 1);
+    CHECK_EQ(it.result, POST_OK);
+    CHECK_STR(it.detail, "TCA8418");
+}
+
+/* A rerun while the backend says lost reads nothing and keeps the row. */
+TEST(keyboard_rerun_lost_reads_nothing)
+{
+    post_item_t it;
+
+    chip_reads = 0;
+    post_kbd_rerun_row(&it, INPUT_KBD_LOST, 0, KBD_ERR_BUS, chip_fine);
+    CHECK_EQ(chip_reads, 0);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "not answering");
+    post_kbd_rerun_row(&it, INPUT_KBD_ABSENT, INPUT_ERR_NO_CHIP, KBD_ERR_ABSENT, chip_fine);
+    CHECK_EQ(chip_reads, 0);
+    CHECK_EQ(it.result, POST_ABSENT);
+}
+
 /* The result word of the keyboard marker. */
 TEST(keyboard_result_names)
 {

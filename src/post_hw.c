@@ -308,16 +308,23 @@ static void probe_audio(void)
 
 /*
  * Starts the keyboard on the first run. A later run, from the shell's
- * POST, starts nothing and reports the state of that moment.
+ * POST, starts nothing. While the backend says active it reads the
+ * chip's INT_STAT once, so a chip that stopped answering is not OK.
  */
 static void probe_keyboard(void)
 {
     char extra[48];
     int status;
 
-    bios_kbd_start();
-    status = input_kbd_status();
-    post_kbd_row(&bios.post.item[POST_KEYBOARD], status, bios.kbd_rc, input_kbd_attach_rc());
+    if (!bios.kbd_started) {
+        bios_kbd_start();
+        status = input_kbd_status();
+        post_kbd_row(&bios.post.item[POST_KEYBOARD], status, bios.kbd_rc, input_kbd_attach_rc());
+    } else {
+        status = input_kbd_status();
+        post_kbd_rerun_row(&bios.post.item[POST_KEYBOARD], status, bios.kbd_rc,
+                           input_kbd_attach_rc(), kbd_status);
+    }
     k_snprintf(extra, sizeof(extra), "rc=%d attach=%d status=%s", bios.kbd_rc,
                input_kbd_attach_rc(), input_kbd_status_name(status));
     mark(POST_KEYBOARD, extra);

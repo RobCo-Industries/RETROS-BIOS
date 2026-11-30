@@ -149,6 +149,17 @@ void post_kbd_row(post_item_t *it, int status, int start_rc, int attach_rc)
     }
 }
 
+void post_kbd_rerun_row(post_item_t *it, int status, int start_rc, int attach_rc,
+                        int (*chip_status)(uint8_t *flags))
+{
+    uint8_t flags;
+
+    if (status == INPUT_KBD_ACTIVE && chip_status(&flags) != 0) {
+        status = INPUT_KBD_LOST;
+    }
+    post_kbd_row(it, status, start_rc, attach_rc);
+}
+
 #if defined(ROBCO_HOST) || defined(RETROS_FAULT_MEMTEST) || \
     defined(RETROS_FAULT_MEMTEST_LATE)
 uint32_t (*memtest_read_hook)(volatile uint32_t *p, uint32_t value);
