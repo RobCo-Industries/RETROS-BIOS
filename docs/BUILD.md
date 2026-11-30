@@ -38,6 +38,6 @@ git submodule update --init --recursive
 
 ## The card
 
-`boot/config.txt` holds the terminal chain settings from RobCo-Core's [BOARD_SUPPORT.md](https://github.com/RobCo-Industries/RobCo-Core/blob/dc51599eda2675bf145c0c22d402547b6c7d168d/docs/spec/BOARD_SUPPORT.md#configtxt). The card gets the copy that `tools/mkbootdir.sh` writes, and `tests/host/sdimage_test.sh` checks that both are the same. `boot/BOOT.CFG` is the default `/ROBCO/BOOT.CFG`: the MFBootAgent entries from the spec and the BIOS defaults in `[bios]`.
+`boot/config.txt` holds the terminal chain settings from RobCo-Core's [BOARD_SUPPORT.md](https://github.com/RobCo-Industries/RobCo-Core/blob/5e7a2294dd080bd244bc70934184153a3734f6f3/docs/spec/BOARD_SUPPORT.md#configtxt). The card gets the copy that `tools/mkbootdir.sh` writes, and `tests/host/sdimage_test.sh` checks that both are the same. `boot/BOOT.CFG` is the default `/ROBCO/BOOT.CFG`: the MFBootAgent entries from the spec and the BIOS defaults in `[bios]`.
 
 The test second stage on the card only checks the handoff and stops. Replace it with a real MFBootAgent through `STAGE2=<file>`.

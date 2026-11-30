@@ -21,7 +21,7 @@ from retros import (IDLE, KEY_WINDOW, PRIMARY, PROMPT, SHELL_BANNER, SHELL_OPEN,
 
 HALTED = "BOOT HALTED. Maintenance port is listening."
 MEMTEST_WARNING = "WARNING: memory test failed. Results may be wrong."
-POST_NAMES = ["memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio"]
+POST_NAMES = ["memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio", "keyboard"]
 # Only a fault image holds this marker text.
 HOOK = b"fault_hook"
 
@@ -88,7 +88,8 @@ def test_fault_halts_before_later_probes(board, fault_image, stage2, need_mtools
         order = [m["ev"] for m in vm.markers() if m.get("stage") == "bios"]
         shell = one(vm, "shell")
         if f["shell"]:
-            assert order[-3:] == ["post_done", "error", "shell"], order
+            # The keyboard probe was skipped, so the keyboard starts before the shell.
+            assert order[-4:] == ["post_done", "error", "keyboard", "shell"], order
             assert (shell["reason"], shell["available"]) == (f["error"], "1")
         else:
             assert order[-4:] == ["post_done", "error", "shell", "idle"], order
@@ -109,7 +110,7 @@ def test_fault_halts_before_later_probes(board, fault_image, stage2, need_mtools
         else:
             assert HALTED in rows and SHELL_BANNER not in rows, rows
             assert MEMTEST_WARNING not in rows, rows
-        assert "  AUDIO    SKIPPED" in rows, rows
+        assert "  AUDIO    SKIPPED" in rows and "  KEYBOARD SKIPPED" in rows, rows
         summary = f"POST: {ok} OK, {fail} FAILED, 0 ABSENT, {skipped} SKIPPED"
         assert summary in rows, rows
         # A second command after the first: the loop keeps serving.

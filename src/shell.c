@@ -1,6 +1,6 @@
 /*
- * The emergency shell. It reads lines from the PL011 console through the
- * console input backend, and shows its output on the screen and the
+ * The emergency shell. It reads lines from the PL011 console and the
+ * matrix keyboard through their input backends, and shows its output on the screen and the
  * PL011, as all BIOS text. shcmd.c parses each line; this file runs the
  * commands. The maintenance port keeps answering while the shell waits.
  */
@@ -57,7 +57,10 @@ static void echo(char c)
     uart_putc(c);
 }
 
-/* Waits for a console key: a CHAR, or a KEY press. 1 with *ev, or 0 after ms. */
+/*
+ * Waits for a key from the console or the keyboard: a CHAR, or a KEY
+ * press. 1 with *ev, or 0 after ms.
+ */
 int shell_key(input_event_t *ev, uint32_t ms)
 {
     uint64_t end = timer_now_us() + (uint64_t)ms * 1000u;
@@ -70,7 +73,7 @@ int shell_key(input_event_t *ev, uint32_t ms)
         if (input_wait(ev, left > 50u ? 50u : left) == 0) {
             continue;
         }
-        if (ev->source != INPUT_SRC_SERIAL) {
+        if (!sh_key_source(ev->source)) {
             continue;
         }
         if (ev->type == INPUT_EV_CHAR || (ev->type == INPUT_EV_KEY && ev->value == INPUT_PRESS)) {
@@ -80,13 +83,13 @@ int shell_key(input_event_t *ev, uint32_t ms)
     return 0;
 }
 
-/* A console key already waiting, without a wait. Script lines are served too. */
+/* A console or keyboard key already waiting, without a wait. Script lines are served too. */
 int shell_key_pending(void)
 {
     input_event_t ev;
 
     while (input_poll(&ev)) {
-        if (ev.source == INPUT_SRC_SERIAL &&
+        if (sh_key_source(ev.source) &&
             (ev.type == INPUT_EV_CHAR || (ev.type == INPUT_EV_KEY && ev.value == INPUT_PRESS))) {
             return 1;
         }

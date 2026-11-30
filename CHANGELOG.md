@@ -8,16 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- RobCo-Core is now at `5e7a229`. It brings the TCA8418 keypad scanner driver, the keymap, the terminal's layout and the input backend `input_kbd_start()`. With it the BIOS reads the terminal's matrix keyboard. The self test gains a ninth probe, `keyboard`, last in the table. It starts the keyboard once per boot and prints a `keyboard` marker. `POST` in the shell reads the chip's status once more, so a chip that stopped answering is not `OK`. After a failed memory test the probe is skipped, and the BIOS starts the keyboard before the shell opens. The shell, its pager and the diagnostics take keyboard keys, and the key window names the source `keyboard`. `BOOT.CFG` has no setting for the keyboard. The eight golden pictures of the boot and error screens gain the `KEYBOARD` row. QEMU has no model of the chip, so the tests type through `kbd` lines, and the keyboard has not run on a board. The library also moves the Pip-Boy images to ABI major 2 and adds spec text. No file of the BIOS follows from those.
 - A hardware checklist section in `docs/TESTING.md` that links to the chain checklist in UOS.
 - `docs/TESTING.md` records the first run on a board: a Raspberry Pi Zero W on 2026-11-27, at `71c24f3`, with a serial line and no screen. The row's markers came in four boots of four, and the `rng` probe failed with `rc=-2` in each. Nobody checked the screen or the beep.
 - `docs/TESTING.md` records the second run on a board: a Raspberry Pi Zero W on 2026-11-28, at `36572d3`, with a monitor. The self test reported no fault in three boots, and the `rng` probe read `result=ok rc=0`. A person saw the self test table on the screen. The monitor locked onto the signal only after the boot sequence had passed. `video result=ok` comes with or without a screen. Nobody listened for the beep.
 - The BIOS checks its own image against its sealed CRC at boot with `rimg_self_check()`. It prints `selfcheck rc=<name> size=<n>`, adds a screen line when the check fails, and shows the result in `INFO`. The boot goes on.
-- The emergency shell on the serial console: `HELP`, `INFO`, `POST`, `VOL`, `DIR`, `TYPE`, `MEM`, `BOOT`, `CONTINUE`, `DIAG`, `REBOOT` and `CLS`. It opens from the key window, after a boot error, and from `shell` on the maintenance port. Every command ends with a `shell_cmd` marker. A line holds 71 characters, so it fits one row after the prompt.
+- The emergency shell on the serial console and the matrix keyboard: `HELP`, `INFO`, `POST`, `VOL`, `DIR`, `TYPE`, `MEM`, `BOOT`, `CONTINUE`, `DIAG`, `REBOOT` and `CLS`. It opens from the key window, after a boot error, and from `shell` on the maintenance port. Every command ends with a `shell_cmd` marker. A line holds 71 characters, so it fits one row after the prompt.
 - `POST` in the shell finds a card put in after power-on. `POST` drops the volume of a pulled card. A volume whose unmount fails shows as `what=held`, and the next `POST` with a card that answers frees it.
 - Diagnostics: `DIAG MEM`, `SD`, `VIDEO`, `AUDIO`, `TIMER`, `RNG`, `RTC`, `INPUT` and `ALL`, each with a `diag` marker. `DIAG TIMER` stamps the system timer inside the tick interrupt over 200 ticks.
 - `shell` and `paging` on the maintenance port.
 - `docs/USER_MANUAL.md`.
-- A power-on self test: memory, video, timer, SD card, FAT volume, RNG, RTC and audio, with a table on screen and a marker per probe.
+- A power-on self test: memory, video, timer, SD card, FAT volume, RNG, RTC, audio and keyboard, with a table on screen and a marker per probe.
 - A boot screen with the version, the memory size and the board, and two lore lines.
 - `[bios]` settings in `/ROBCO/BOOT.CFG`: `delay_ms`, `beep` and `scheme`.
 - A power-on beep and a key window.

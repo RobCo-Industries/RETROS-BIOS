@@ -1,5 +1,8 @@
 /* POST: the memory test with modelled faults, and the result table rules. */
 
+#include <robco/input.h>
+#include <robco/kbd.h>
+
 #include "boot.h"
 #include "post.h"
 #include "rc_test.h"
@@ -155,7 +158,7 @@ TEST(fatal_rules)
     t.item[POST_VIDEO].result = POST_FAIL;
     CHECK_EQ(post_fatal(&t), 0);
     post_count(&t, &c);
-    CHECK_EQ(c.ok, 4);
+    CHECK_EQ(c.ok, 5);
     CHECK_EQ(c.fail, 2);
     CHECK_EQ(c.absent, 2);
     CHECK_EQ(c.skipped, 0);
@@ -294,6 +297,8 @@ TEST(probe_order)
     CHECK_EQ(POST_VIDEO, 1);
     CHECK_EQ(POST_TIMER, 2);
     CHECK_EQ(POST_SD, 3);
+    CHECK_EQ(POST_KEYBOARD, 8);
+    CHECK_EQ(POST_COUNT, 9);
     CHECK_STR(post_name(1), "video");
     CHECK_STR(post_name(2), "timer");
     CHECK_STR(post_label(1), "VIDEO");
@@ -311,5 +316,120 @@ TEST(names)
     CHECK_STR(post_result_name(POST_SKIPPED), "skipped");
     CHECK_STR(post_name(POST_TIMER), "timer");
     CHECK_STR(post_label(POST_TIMER), "TIMER");
+    CHECK_STR(post_name(POST_KEYBOARD), "keyboard");
+    CHECK_STR(post_label(POST_KEYBOARD), "KEYBOARD");
     CHECK_STR(post_result_name(9), "unknown");
+}
+
+/* The keyboard row for each state of the input backend. */
+TEST(keyboard_row_for_each_state)
+{
+    post_item_t it;
+
+    post_kbd_row(&it, INPUT_KBD_ACTIVE, 0, 0);
+    CHECK_EQ(it.result, POST_OK);
+    CHECK_STR(it.detail, "TCA8418");
+    post_kbd_row(&it, INPUT_KBD_LOST, 0, KBD_ERR_BUS);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "not answering");
+    post_kbd_row(&it, INPUT_KBD_ABSENT, INPUT_ERR_NO_CHIP, KBD_ERR_ABSENT);
+    CHECK_EQ(it.result, POST_ABSENT);
+    CHECK_STR(it.detail, "no keyboard chip");
+    post_kbd_row(&it, INPUT_KBD_ABSENT, INPUT_ERR_NO_CHIP, KBD_ERR_BUS);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "attach error -42");
+    post_kbd_row(&it, INPUT_KBD_ABSENT, INPUT_ERR_NO_CHIP, KBD_ERR_ID);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "attach error -43");
+    post_kbd_row(&it, INPUT_KBD_OFF, INPUT_ERR_SPACE, 0);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "start error -5");
+    post_kbd_row(&it, INPUT_KBD_OFF, INPUT_ERR_ARG, 0);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "start error -2");
+}
+
+/* Fakes of the chip's status read for the row of a POST rerun. */
+static int chip_reads;
+
+static int chip_gone(uint8_t *flags)
+{
+    (void)flags;
+    chip_reads++;
+    return KBD_ERR_BUS;
+}
+
+static int chip_fine(uint8_t *flags)
+{
+    *flags = 0;
+    chip_reads++;
+    return 0;
+}
+
+/* A rerun while the backend says active but the chip does not answer. */
+TEST(keyboard_rerun_active_but_chip_gone)
+{
+    post_item_t it;
+
+    chip_reads = 0;
+    post_kbd_rerun_row(&it, INPUT_KBD_ACTIVE, 0, 0, chip_gone);
+    CHECK_EQ(chip_reads, 1);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "not answering");
+}
+
+/* A rerun while the backend says active and the chip answers. */
+TEST(keyboard_rerun_active_and_chip_fine)
+{
+    post_item_t it;
+
+    chip_reads = 0;
+    post_kbd_rerun_row(&it, INPUT_KBD_ACTIVE, 0, 0, chip_fine);
+    CHECK_EQ(chip_reads, 1);
+    CHECK_EQ(it.result, POST_OK);
+    CHECK_STR(it.detail, "TCA8418");
+}
+
+/* A rerun while the backend says lost reads nothing and keeps the row. */
+TEST(keyboard_rerun_lost_reads_nothing)
+{
+    post_item_t it;
+
+    chip_reads = 0;
+    post_kbd_rerun_row(&it, INPUT_KBD_LOST, 0, KBD_ERR_BUS, chip_fine);
+    CHECK_EQ(chip_reads, 0);
+    CHECK_EQ(it.result, POST_FAIL);
+    CHECK_STR(it.detail, "not answering");
+    post_kbd_rerun_row(&it, INPUT_KBD_ABSENT, INPUT_ERR_NO_CHIP, KBD_ERR_ABSENT, chip_fine);
+    CHECK_EQ(chip_reads, 0);
+    CHECK_EQ(it.result, POST_ABSENT);
+}
+
+/* The result word of the keyboard marker. */
+TEST(keyboard_result_names)
+{
+    CHECK_STR(post_kbd_result(0, 0), "active");
+    CHECK_STR(post_kbd_result(0, KBD_ERR_ABSENT), "active");
+    CHECK_STR(post_kbd_result(INPUT_ERR_NO_CHIP, KBD_ERR_ABSENT), "absent");
+    CHECK_STR(post_kbd_result(INPUT_ERR_NO_CHIP, KBD_ERR_BUS), "error");
+    CHECK_STR(post_kbd_result(INPUT_ERR_NO_CHIP, KBD_ERR_ID), "error");
+    CHECK_STR(post_kbd_result(INPUT_ERR_SPACE, 0), "error");
+    CHECK_STR(post_kbd_result(INPUT_ERR_STATE, KBD_ERR_ABSENT), "error");
+}
+
+/* A failed, absent or skipped keyboard never stops the boot. */
+TEST(keyboard_never_stops_the_boot)
+{
+    static const int res[] = { POST_FAIL, POST_ABSENT, POST_SKIPPED };
+    post_table_t t;
+    unsigned k;
+
+    for (k = 0; k < 3; k++) {
+        post_table_init(&t);
+        all(&t, POST_OK);
+        t.item[POST_KEYBOARD].result = res[k];
+        CHECK_EQ(post_stops(&t, POST_KEYBOARD), 0);
+        CHECK_EQ(post_fatal(&t), 0);
+        CHECK_EQ(post_fatal_probe(&t), POST_COUNT);
+    }
 }

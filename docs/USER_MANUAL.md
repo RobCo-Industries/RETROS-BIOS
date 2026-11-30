@@ -30,7 +30,7 @@ make bootdir DIR=/path/to/card
 
 ## Wiring the serial console
 
-The console is the PL011 UART on GPIO 14 and 15. The pin facts are in RobCo-Core's [BOARD_SUPPORT.md](https://github.com/RobCo-Industries/RobCo-Core/blob/dc51599eda2675bf145c0c22d402547b6c7d168d/docs/spec/BOARD_SUPPORT.md#uart-policy).
+The console is the PL011 UART on GPIO 14 and 15. The pin facts are in RobCo-Core's [BOARD_SUPPORT.md](https://github.com/RobCo-Industries/RobCo-Core/blob/5e7a2294dd080bd244bc70934184153a3734f6f3/docs/spec/BOARD_SUPPORT.md#uart-policy).
 
 | Pi header pin | Signal | Cable |
 |---|---|---|
@@ -55,7 +55,7 @@ The BIOS writes the same lines on the screen and on the serial line. In order:
 | `Board: <model>, <soc>, rev 0x<rev>` | The board, from its revision code |
 | `BIOS self check FAILED: <name>. Booting anyway.` | Only when the BIOS image does not match its own CRC. The boot goes on. Copy `RETROS.IMG` to the card again. |
 | `POWER-ON SELF TEST` | The self test starts |
-| Eight rows, `MEMORY` to `AUDIO` | One row per probe: `OK`, `FAILED`, `ABSENT` or `SKIPPED`, then a detail |
+| Nine rows, `MEMORY` to `KEYBOARD` | One row per probe: `OK`, `FAILED`, `ABSENT` or `SKIPPED`, then a detail |
 | `POST: <n> OK, <n> FAILED, <n> ABSENT` | The summary. `, <n> SKIPPED` follows when a probe stopped the test. |
 | `Settings: delay <n> ms, beep on, scheme green (<source>)` | The settings in force. The source is `/ROBCO/BOOT.CFG` or `defaults`. |
 | `Press any key for the emergency shell` | The key window is open. Not shown with `delay_ms = 0`. |
@@ -75,6 +75,9 @@ The probes:
 | `RNG` | The hardware generator gives a number | No generator |
 | `RTC` | A DS1307, DS1338 or DS3231 clock answers at I2C address `0x68` | No clock chip |
 | `AUDIO` | The PWM audio or the trace backend starts | No PWM output |
+| `KEYBOARD` | The TCA8418 keypad scanner of the matrix keyboard answers at I2C address `0x34` | No keypad scanner answers |
+
+The `KEYBOARD` row reads `FAILED` with a reason when the chip answered wrongly or stopped answering. `POST` in the shell asks the chip again, so a keyboard unplugged since the boot reads `FAILED not answering`. A missing or failed keyboard never stops the boot. The keyboard has not run in any test on hardware. QEMU has no model of the chip, so there the row reads `ABSENT`.
 
 ## Settings in BOOT.CFG
 
@@ -92,6 +95,8 @@ scheme = green
 | `delay_ms` | The key window in milliseconds, 0 to 10000. Larger values become 10000. | `1000` |
 | `beep` | `on`, `off`, `yes`, `no`, `true`, `false`, `1`, `0` | `on` |
 | `scheme` | Screen colours: `green`, `amber`, `blue`, `white` | `green` |
+
+`BOOT.CFG` has no key for the keyboard. The BIOS always looks for it.
 
 A bad value is skipped and the key keeps its default. A line that does not parse makes the BIOS ignore the whole file. [BOOT.md](BOOT.md#settings) has the exact rules.
 
@@ -118,7 +123,7 @@ When `MFBOOT.SYS` fails, the BIOS tries `MFBOOT.BAK` and shows a second error if
 
 ### Opening it
 
-- Press any key while `Press any key for the emergency shell` shows. The boot waits in the shell. `CONTINUE` goes on with the boot.
+- Press any key on the serial terminal or the matrix keyboard while `Press any key for the emergency shell` shows. On the keyboard, `SHIFT`, `CTRL`, `ALT` and `LOCK` alone send nothing, and neither does `ALT` with a key other than `I`, `J`, `K` or `L`. Those do not open the shell. The boot waits in the shell. `CONTINUE` goes on with the boot.
 - After any boot error except `E17`, the shell opens by itself under the error lines.
 - On the maintenance port, a script can send `shell` before the key window ends. The shell then opens at the end of the window, even with `delay_ms = 0`.
 
@@ -126,11 +131,23 @@ The shell shows `RETROS emergency shell. Type HELP for the commands.`, then the 
 
 ### Typing
 
-Type on the serial terminal. A keyboard on the Pi is not supported. One command per line, at most 71 characters, so the prompt and the line fit in one row of 80 columns. A 72nd character is not taken: the terminal rings its bell, and the line stays as it was. Backspace deletes the last character, and does nothing on an empty line. You can paste a line, or several lines, and each runs in turn. On a real board the UART holds only 16 received bytes while the BIOS is busy. A terminal that sends faster than the BIOS reads can lose characters, so paste slowly or set a line delay in the terminal. The up and down arrows bring back the last four lines. Left and right do not move the cursor. Names are not case-sensitive. Words are separated by spaces. Addresses and lengths are hex, with or without `0x`. Counts are decimal. There are no abbreviations.
+Type on the serial terminal or on the terminal's matrix keyboard. A USB keyboard does not work. One command per line, at most 71 characters, so the prompt and the line fit in one row of 80 columns. A 72nd character is not taken: the terminal rings its bell, and the line stays as it was. Backspace deletes the last character, and does nothing on an empty line. You can paste a line, or several lines, and each runs in turn. On a real board the UART holds only 16 received bytes while the BIOS is busy. A terminal that sends faster than the BIOS reads can lose characters, so paste slowly or set a line delay in the terminal. The up and down arrows bring back the last four lines. Left and right do not move the cursor. Names are not case-sensitive. Words are separated by spaces. Addresses and lengths are hex, with or without `0x`. Counts are decimal. There are no abbreviations.
+
+On the matrix keyboard the keys of the shell are:
+
+| To | Press |
+|---|---|
+| Type a command | The character keys. Commands take either case. |
+| End the line | `RETURN` |
+| Erase | `BACK` or `ESC` |
+| Bring back earlier and later lines | `ALT` with `I`, and `ALT` with `K` |
+| Go on at `-- more --`, or stop | Any key, or `Q` |
+
+`TAB`, `HOME`, `END`, `STOP` and `FN1` to `FN3` do nothing on a command line. Each counts as a key in the key window and at `-- more --`. A held key types one character, and a held `BACK` erases one character.
 
 A wrong line gets one line that says what is wrong, ending with `Type HELP.`
 
-Long output stops after each screenful with `-- more (any key, Q to stop) --`. Any key shows the next screenful. `Q` stops the output.
+Long output stops after each screenful with `-- more (any key, Q to stop) --`. Any key on the serial terminal or the matrix keyboard shows the next screenful. `Q` stops the output.
 
 ### Commands
 
@@ -242,7 +259,7 @@ The examples in this manual came from QEMU on `raspi2b`, with a test card. Real 
 | `TIMER` | The tick interrupt reads the system timer at its first tick and 200 ticks later, 2 seconds at 100 Hz. The result is the tick time against the timer time, in parts per million. | No tick is missed, and the result is within 5000 parts per million. See below. |
 | `RNG` | Reads 1024 words from the hardware generator. | No word equals the one before, and the count of set bits is within 512 of half. This is a sanity check, not a test of randomness. |
 | `RTC` | Reads the clock chip and shows the time in UTC. | The chip answers with a valid time. |
-| `INPUT` | Shows each key from the serial terminal as it arrives, for 10 seconds or until `Q`. | Always. You judge the codes. |
+| `INPUT` | Shows each key from the serial terminal and the matrix keyboard as it arrives, for 10 seconds or until `Q`. | Always. You judge the codes. |
 
 `ABSENT` means the hardware is not there: no card, no screen, no audio, no generator, no clock chip. `SKIPPED` means the test did not run, for example a `MEM` window that is not allowed, or a key that stopped `MEM`.
 
@@ -274,7 +291,7 @@ The maintenance port is a line-based script channel on the mini UART. On a real 
 | `paging off`, `paging on` | Turns the shell's pager off or on. On by default. |
 | `reboot` | Restarts the board |
 
-RobCo-Core's built-in commands, such as `key` and `char`, work too. The shell reads its lines from the serial console only. To drive the shell, a script writes the command line to the console, as a person types it.
+RobCo-Core's built-in commands, such as `key`, `char` and `kbd`, work too. The shell reads its lines from the serial console and the matrix keyboard. A `key` or `char` line types nothing into it. A `kbd` line does, since it goes through the keyboard's keymap. To drive the shell, a script writes the command line to the console, as a person types it.
 
 Every shell command ends with a marker line on the serial console, `@RC stage=bios ev=shell_cmd name=<command> rc=<0|reason>`. [BOOT.md](BOOT.md#markers) lists every marker.
 

@@ -1,17 +1,17 @@
 # Boot flow
 
-RobCo-Core's [BOOT_PROTOCOL.md](https://github.com/RobCo-Industries/RobCo-Core/blob/dc51599eda2675bf145c0c22d402547b6c7d168d/docs/spec/BOOT_PROTOCOL.md) is the contract: where the next stage lives, the CPU state and registers at the jump, the boot info, the trust rule and the marker format. This page says what the BIOS does, step by step, and which markers it prints. Every marker starts with `@RC stage=bios` and goes to the PL011 only.
+RobCo-Core's [BOOT_PROTOCOL.md](https://github.com/RobCo-Industries/RobCo-Core/blob/5e7a2294dd080bd244bc70934184153a3734f6f3/docs/spec/BOOT_PROTOCOL.md) is the contract: where the next stage lives, the CPU state and registers at the jump, the boot info, the trust rule and the marker format. This page says what the BIOS does, step by step, and which markers it prints. Every marker starts with `@RC stage=bios` and goes to the PL011 only.
 
 ## Steps
 
 | Step | What happens | Markers |
 |---|---|---|
-| 1. Hardware | `rimg_self_check()`, first in `robco_main()`. PL011 console at 115200 baud. Board detection and the mailbox, through `board_get()`. Framebuffer at 640x480x32 and the text console in green. IRQs and a 100 Hz tick. The input backends: the console and the maintenance port. It starts the hardware RNG, which warms up during the next steps. | `boot`, `init`, `selfcheck`, `input` |
+| 1. Hardware | `rimg_self_check()`, first in `robco_main()`. PL011 console at 115200 baud. Board detection and the mailbox, through `board_get()`. Framebuffer at 640x480x32 and the text console in green. IRQs and a 100 Hz tick. The input backends: the console and the maintenance port. The matrix keyboard starts in step 3. It starts the hardware RNG, which warms up during the next steps. | `boot`, `init`, `selfcheck`, `input` |
 | 2. Banner | The title with the version, two lore lines, the ARM memory from the mailbox and the board, from RobCo-Core's `board_model_name()`. A failed self check adds a line. On the screen and the console. | none |
-| 3. Self test | Eight probes, a table on the screen, then a summary. See below. A failed memory test, a stopped timer, or a missing or unreadable card stops the boot. | `post` per probe, `mount`, `post_done` |
+| 3. Self test | Nine probes, a table on the screen, then a summary. See below. A failed memory test, a stopped timer, or a missing or unreadable card stops the boot. | `post` per probe, `mount`, `keyboard`, `post_done` |
 | 4. Settings | `/ROBCO/BOOT.CFG`, section `[bios]`. A missing or bad file means defaults. A new colour scheme redraws the screen. | `config`, `settings` |
 | 5. Beep | Three tones, 800, 400 and 600 Hz, through `audio_play()`. Skipped when the setting is off or the audio probe did not pass. It plays during the key window. | `beep`, and `audio` from the library's trace backend |
-| 6. Key window | `delay_ms` long, 1 second by default. A key on the console or on the maintenance port, or the `shell` command on the maintenance port, ends the window and opens the emergency shell. The boot waits there until `CONTINUE`, `BOOT` or `REBOOT`. With `delay_ms = 0` the screen shows no prompt and keys do not count. The BIOS serves the script lines that came during the self test, prints `key_window ms=0`, then `key_window_end`. A `shell` command among them opens the shell. | `key_window`, `shell_request`, `key_window_end`, `shell` |
+| 6. Key window | `delay_ms` long, 1 second by default. A key on the console, on the matrix keyboard or on the maintenance port, or the `shell` command on the maintenance port, ends the window and opens the emergency shell. The boot waits there until `CONTINUE`, `BOOT` or `REBOOT`. With `delay_ms = 0` the screen shows no prompt and keys do not count. The BIOS serves the script lines that came during the self test, prints `key_window ms=0`, then `key_window_end`. A `shell` command among them opens the shell. | `key_window`, `shell_request`, `key_window_end`, `shell` |
 | 7. Load | After a failed load the emergency shell opens. See [After a failure](#after-a-failure). `loader_load_fallback()` reads `/ROBCO/MFBOOT.SYS`, or `/ROBCO/MFBOOT.BAK` when the first one fails, into the slot at `0x00200000`. It expects the `BOOT` magic and ABI major 2. | `error`, `fallback`, `load` |
 | 8. Handoff | Unmounts the card, waits for the beep to end, copies the ATAGS or DTB to `0x00101000`, builds the boot info at `0x00100000` and enters the next stage with `robco_handoff()`. | `bootinfo`, `jump` |
 
@@ -19,7 +19,7 @@ Settings are read before the beep, one step earlier than in the task list, so th
 
 ## Self test
 
-The probes run in this order. Memory comes first because every later probe and step needs it. Video comes second: the framebuffer and the mailbox do not use the timer, so the screen shows its real state even when the timer is stopped. The timer comes third, before every probe that waits on it.
+The probes run in this order. Memory comes first because every later probe and step needs it. Video comes second: the framebuffer and the mailbox do not use the timer, so the screen shows its real state even when the timer is stopped. The timer comes third, before every probe that waits on it. The keyboard comes last, so no earlier probe moves.
 
 | Probe | Passes when | `absent` when | Stops the boot |
 |---|---|---|---|
@@ -31,12 +31,17 @@ The probes run in this order. Memory comes first because every later probe and s
 | `rng` | `rng_init()` and one `rng_u32()` succeed. The read waits for what is left of the generator's warm-up, up to the library's `RNG_TIMEOUT_US`. | No peripheral base | No |
 | `rtc` | A DS1307 or DS3231 answers and its time reads | No chip answers at `0x68` | No |
 | `audio` | `audio_init()` returns 0, on the PWM or the trace backend | `audio_init()` returns `AUDIO_ERR_NO_PWM` or `AUDIO_ERR_PIN` | No |
+| `keyboard` | The TCA8418 keypad scanner answers at `0x34` and takes its registers | Nothing acknowledges `0x34` | No |
+
+The `keyboard` probe calls `bios_kbd_start()` in `src/maint.c`. It runs once per boot: `i2c_init(100000)`, then `input_kbd_start()` with RobCo-Core's `kbd_terminal` layout, a delay of 500 ms, a rate of 150 ms and no character repeat. It prints one `keyboard` marker. The row reads `OK TCA8418` when the chip answered, `ABSENT no keyboard chip` when nothing answered, `FAILED attach error <n>` for another attach failure, `FAILED start error <n>` when the start refused, and `FAILED not answering` when the chip stopped answering later. The probe's `post` marker carries `rc`, `attach` and `status`. `POST` in the shell runs the probe again but starts nothing: the row shows the keyboard's state at that moment. While the backend says active, the rerun reads the chip's `INT_STAT` once through `kbd_status()`. That read changes nothing in the chip and takes no key event. If it fails, the row reads `FAILED not answering`, even before the backend counts the chip as lost. QEMU has no model of the chip, so there the row is always `ABSENT`. The keyboard has not run in any test on hardware.
+
+`BOOT.CFG` has no key for the keyboard. The BIOS always looks for it.
 
 The `rng` marker carries `rc`, `us` and `since_us`. `us` is the time the probe took. `since_us` is the time since step 1 started the generator, as 32 bits of microseconds. On a cold boot of a real board, when `us` is more than a few microseconds, `since_us` is the generator's warm-up time. QEMU has a word at once, so `us` is small there.
 
 A probe has one of four results: `ok`, `fail`, `absent` or `skipped`. `skipped` means the probe never ran. When the timer does not advance, every later probe is `skipped`, and its `post` marker carries `after=timer`. When the memory test fails, every later probe but the timer is `skipped` with `after=memory`. The timer probe still runs and its row shows its own result: the shell may open after a failed memory test, and the shell waits on the timer. The summary line then ends with `, <n> SKIPPED`.
 
-The library waits on the timer in many places, with deadlines that use the same timer: `sd_init()` and block reads, `timer_delay_us()`, the I2C bus of the RTC, `audio_init()`, the first random word, the beep, the key window and `input_wait()`. With a stopped timer each of them could hang. So after a stopped timer the BIOS runs none of them. It shows the table, the error line and `BOOT HALTED`, and its idle loop polls the maintenance port without a wait. `uart_init()` also waits on the timer, to set the pins of the PL011, and it runs in step 1 before the self test. A timer that is stopped from power-on hangs there, before any output. The timer probe catches a timer that stops after step 1. The memory test runs first and only reads the timer to report its time in `us=`.
+The library waits on the timer in many places, with deadlines that use the same timer: `sd_init()` and block reads, `timer_delay_us()`, the I2C bus of the RTC and of the keyboard, `audio_init()`, the first random word, the beep, the key window and `input_wait()`. With a stopped timer each of them could hang. So after a stopped timer the BIOS runs none of them. It shows the table, the error line and `BOOT HALTED`, and its idle loop polls the maintenance port without a wait. `uart_init()` also waits on the timer, to set the pins of the PL011, and it runs in step 1 before the self test. A timer that is stopped from power-on hangs there, before any output. The timer probe catches a timer that stops after step 1. The memory test runs first and only reads the timer to report its time in `us=`.
 
 ## Boot volume
 
@@ -98,12 +103,13 @@ The events the spec names: `boot`, `mount`, `error`, `fallback`, `load`, `jump` 
 | `fault_hook` | `name` | Test images only: the build has a fault hook. The shipped image never prints it. |
 | `post` | `name result`, then probe details | One probe. `result` is `ok`, `fail`, `absent` or `skipped`. A skipped probe has `after`, the probe that stopped the test. |
 | `mount` | `part lba blocks` | The boot volume is mounted. `part` is the MBR slot, 0 to 3, or `whole` for a card with no partition table. |
+| `keyboard` | `result rc attach i2c ms` | The keyboard start ran, once per boot. `result` is `active`, `absent` when nothing answered at `0x34`, or `error`. `rc` is what `input_kbd_start()` returned, `attach` the last attach result, `i2c` what `i2c_init()` returned and `ms` the time of the two calls. |
 | `post_done` | `result ok fail absent skipped us` | The self test summary. `result=fail` when it stops the boot. |
 | `config` | `result path`, then `applied clamped bad unknown` or `why` | `result` is `ok`, `missing` or `bad` |
 | `settings` | `delay_ms beep scheme` | The settings in use |
 | `beep` | `state` | `played`, `off`, `skipped` or `failed` |
 | `key_window` | `ms` | The window starts |
-| `shell_request` | `source` | A key came, from `console` or `maint`, or `shell` came on the maintenance port (`maint`) |
+| `shell_request` | `source` | A key came, from `console`, `keyboard` or `maint`, or `shell` came on the maintenance port (`maint`). A `kbd` line of the maintenance port counts as `keyboard`. |
 | `key_window_end` | `key` | The window ended, `key=1` when a key came |
 | `error` | `code`, then `path` for a load error and `what` for `io` | One failure. See the codes below. |
 | `fallback` | `path from to reason` | The loader moves to `MFBOOT.BAK` |
@@ -135,11 +141,12 @@ The `diag` keys per test:
 
 Each marker that opens a step has a closing marker on every path:
 
-- `post` comes once per probe, in table order, eight times on every path. A probe that did not run says `result=skipped`. `post_done` always follows the last one, also when a probe stops the boot.
+- `post` comes once per probe, in table order, nine times on every path. A probe that did not run says `result=skipped`. `post_done` always follows the last one, also when a probe stops the boot.
 - `key_window` is always followed by `key_window_end`, also when `delay_ms = 0`. `shell_request` comes between them when a key came.
 - `beep` is one marker with its final state. The library's `audio` markers of a played beep end before `jump`, or before `shell` when the load fails: the BIOS waits for the sound to end on both paths.
 - An `error` for `MFBOOT.SYS` is followed by `fallback`. Then comes `load` for `MFBOOT.BAK`, or a second `error`.
-- Every stop ends with `shell`. A stop in the self test prints `post_done`, `error` and `shell`, and no `config` or later marker. Only a stopped timer adds `idle` after `shell available=0`.
+- `keyboard` comes once per boot, just before the `post` of the `keyboard` probe. After a failed memory test the probe is skipped, and `keyboard` comes between `error` and `shell` instead. After a stopped timer it never comes.
+- Every stop ends with `shell`. A stop in the self test prints `post_done`, `error` and `shell`, with `keyboard` before `shell` after a failed memory test, and no `config` or later marker. Only a stopped timer adds `idle` after `shell available=0`.
 - In the shell, every line that is not blank ends with one `shell_cmd`, except a `BOOT` that starts a second stage: it ends with `jump`, and `REBOOT`, whose `shell_cmd` comes before `reboot`. Markers a command prints, such as `post`, `diag`, `error` or `load`, come before it.
 
 ## Error codes
@@ -163,7 +170,7 @@ When `MFBOOT.SYS` fails, the BIOS prints `error` for it, then `fallback`, and tr
 
 ## After a failure
 
-The BIOS shows the error lines, then opens the emergency shell: `shell reason=<code> available=1`. After `E16 MEMTEST` with a timer that passed, it first shows `WARNING: memory test failed. Results may be wrong.`: the BIOS runs, so the shell can too. It never jumps and never reboots by itself. In the shell, `CONTINUE` is refused, and `BOOT` tries the load again.
+The BIOS shows the error lines, then opens the emergency shell: `shell reason=<code> available=1`. After `E16 MEMTEST` with a timer that passed, the `keyboard` probe was skipped, so the BIOS starts the keyboard before the shell opens: the markers end `post_done`, `error`, `keyboard`, `shell`. It first shows `WARNING: memory test failed. Results may be wrong.`: the BIOS runs, so the shell can too. It never jumps and never reboots by itself. In the shell, `CONTINUE` is refused, and `BOOT` tries the load again.
 
 A stopped timer is the exception. `input_wait()`, the SD card, the audio and most diagnostics wait on the timer. The line editor and the screen do not, but a shell where most commands hang is no help. So the BIOS shows `BOOT HALTED. Maintenance port is listening.`, prints `shell reason=timer available=0` and `idle`, and its idle loop polls the maintenance port without a wait. A failed memory test with a stopped timer halts the same way. The BIOS shows only `E16 MEMTEST`, the first error, and prints `shell reason=memtest available=0`. The shell opens only on a timer that passed its probe: `post_timer_bad()` in `src/post.c` counts a timer that did not run as bad.
 
@@ -174,7 +181,7 @@ The shell's `POST` follows the same rule. When it finds the timer stopped, it sh
 [USER_MANUAL.md](USER_MANUAL.md#the-emergency-shell) describes every command for a person. This section covers what tests and scripts rely on.
 
 - It opens from the key window (`reason=key`), from `shell` on the maintenance port (`reason=maint`), or after a failed boot (`reason=<code>`).
-- It reads lines from the PL011 console only, through RobCo-Core's console input backend: CHAR events and the SELECT, BACK, UP and DOWN keys. Script-channel key events are ignored. RobCo-Core has no line editor, so `src/shell.c` has a small one: printable characters, backspace, and a history of four lines on UP and DOWN. A line holds `SH_LINE_MAX` characters, 71: the prompt `RETROS> ` and a full line leave the cursor in column 80, so a line never wraps. A character past the limit gets a bell on the PL011 and is dropped.
+- It reads lines from the PL011 console and from the matrix keyboard, through RobCo-Core's console and keyboard input backends: CHAR events and the SELECT, BACK, UP and DOWN keys. Repeats and releases are dropped, so a held key acts once. The `key` and `char` lines of the maintenance port type nothing into it. A `kbd` line does, since it goes through the keyboard's keymap. RobCo-Core has no line editor, so `src/shell.c` has a small one: printable characters, backspace, and a history of four lines on UP and DOWN. A line holds `SH_LINE_MAX` characters, 71: the prompt `RETROS> ` and a full line leave the cursor in column 80, so a line never wraps. A character past the limit gets a bell on the PL011 and is dropped.
 - While it waits for a line it runs `input_wait()`, so the maintenance port keeps answering.
 - `src/shcmd.c` parses each line. It is pure and host-tested.
 - Output goes to the screen and the PL011, through a pager that stops every screenful (29 lines on the 30-row screen, 23 on serial only). `paging off` on the maintenance port turns it off. Tests turn it off.

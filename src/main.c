@@ -103,6 +103,11 @@ static void halt_boot(int code)
         BIOS_MARK("shell reason=%s available=0", bios_err_name(code));
         maint_idle();
     }
+    /*
+     * After a failed memory test the keyboard probe was skipped, so the
+     * keyboard starts here. On every other road it started already.
+     */
+    bios_kbd_start();
     if (code == BIOS_ERR_MEMTEST) {
         bios_say(bootlines_memtest_warning());
     }
@@ -328,7 +333,7 @@ static void beep(void)
     BIOS_MARK("beep state=%s rc=%d", rc == 0 ? "played" : "failed", rc);
 }
 
-/* Step 6: the key window. Any key on the console or the maintenance port. */
+/* Step 6: the key window. Any key on the console, the keyboard or the maintenance port. */
 static void key_window(void)
 {
     input_event_t ev;
@@ -367,7 +372,9 @@ static void key_window(void)
             continue;
         }
         if (ev.type == INPUT_EV_CHAR || (ev.type == INPUT_EV_KEY && ev.value == INPUT_PRESS)) {
-            source = ev.source == INPUT_SRC_SCRIPT ? "maint" : "console";
+            source = ev.source == INPUT_SRC_SCRIPT     ? "maint"
+                     : ev.source == INPUT_SRC_KEYBOARD ? "keyboard"
+                                                       : "console";
             break;
         }
     }

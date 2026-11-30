@@ -18,10 +18,11 @@ with open(os.path.join(ROOT, "boot", "BOOT.CFG"), "rb") as f:
     DEFAULT_CFG = f.read()
 
 ORDER = ["boot", "init", "selfcheck", "input",
-         "post", "post", "post", "post", "post", "mount", "post", "post", "post", "post_done",
+         "post", "post", "post", "post", "post", "mount", "post", "post", "post", "keyboard",
+         "post", "post_done",
          "config", "settings", "beep", "key_window", "key_window_end",
          "load", "bootinfo", "jump"]
-POST_NAMES = ["memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio"]
+POST_NAMES = ["memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio", "keyboard"]
 CHECKS = {"r0", "r1", "r2", "r3", "mode", "sctlr", "bootinfo_crc", "trust", "image_crc",
           "stage", "board", "memory", "fdt", "caps", "uart", "fb", "console", "boot_dev",
           "boot_flags", "boot_path", "cmdline"}
@@ -41,7 +42,8 @@ POST_ROWS = [
     "  RNG      OK     hardware",
     "  RTC      ABSENT no clock chip",
     "  AUDIO    OK     trace",
-    "POST: 7 OK, 0 FAILED, 1 ABSENT",
+    "  KEYBOARD ABSENT no keyboard chip",
+    "POST: 7 OK, 0 FAILED, 2 ABSENT",
     "Settings: delay 1000 ms, beep on, scheme green (/ROBCO/BOOT.CFG)",
     "Press any key for the emergency shell",
     "Loading /ROBCO/MFBOOT.SYS",
@@ -66,12 +68,13 @@ def test_happy_path(board, bios_image, stage2, need_mtools, tmp_path):
         assert b["version"] == "0.1.0"
         assert [m["name"] for m in events(vm, "post")] == POST_NAMES
         post = {m["name"]: m["result"] for m in events(vm, "post")}
-        # QEMU has no RTC chip on the bus; everything else is present.
-        assert post == {**{n: "ok" for n in POST_NAMES}, "rtc": "absent"}, vm.serial
+        # QEMU has no RTC chip and no keypad scanner on the bus; everything else is present.
+        assert post == {**{n: "ok" for n in POST_NAMES}, "rtc": "absent",
+                        "keyboard": "absent"}, vm.serial
         rng = [m for m in events(vm, "post") if m["name"] == "rng"][0]
         assert rng["rc"] == "0" and rng["us"].isdigit() and rng["since_us"].isdigit(), rng
         done = one(vm, "post_done")
-        assert (done["result"], done["ok"], done["absent"], done["skipped"]) == ("ok", "7", "1", "0")
+        assert (done["result"], done["ok"], done["absent"], done["skipped"]) == ("ok", "7", "2", "0")
         mount = one(vm, "mount")
         assert (mount["part"], mount["lba"]) == ("0", str(PART_LBA))
         assert one(vm, "beep")["state"] == "played"

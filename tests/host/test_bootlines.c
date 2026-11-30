@@ -66,6 +66,16 @@ TEST(post_rows)
     it.result = POST_SKIPPED;
     bootlines_post_row(b, sizeof(b), POST_AUDIO, &it);
     CHECK_STR(b, "  AUDIO    SKIPPED");
+    bootlines_post_row(b, sizeof(b), POST_KEYBOARD, &it);
+    CHECK_STR(b, "  KEYBOARD SKIPPED");
+    it.result = POST_OK;
+    strcpy(it.detail, "TCA8418");
+    bootlines_post_row(b, sizeof(b), POST_KEYBOARD, &it);
+    CHECK_STR(b, "  KEYBOARD OK     TCA8418");
+    it.result = POST_ABSENT;
+    strcpy(it.detail, "no keyboard chip");
+    bootlines_post_row(b, sizeof(b), POST_KEYBOARD, &it);
+    CHECK_STR(b, "  KEYBOARD ABSENT no keyboard chip");
 }
 
 TEST(post_row_longest_detail_fits)

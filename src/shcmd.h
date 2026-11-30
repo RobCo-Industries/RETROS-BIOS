@@ -207,4 +207,11 @@ void sh_dir_count(const fs_stat_t *entries, unsigned n, sh_dir_totals_t *t);
  */
 void sh_dir_count_line(char *buf, size_t size, const sh_dir_totals_t *t);
 
+/*
+ * 1 when the shell reads events of `source`, an INPUT_SRC_* value: the
+ * serial console and the keyboard. 0 for every other source, the script
+ * port's char and key lines included.
+ */
+int sh_key_source(unsigned source);
+
 #endif

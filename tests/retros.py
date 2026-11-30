@@ -304,6 +304,51 @@ def check_golden(img, name):
         assert golden.convert("RGB").tobytes() == img.tobytes(), f"screen differs from {path}"
 
 
+# Key numbers of the terminal's matrix keyboard, from RobCo-Core's kbd.md.
+# The arrows are ALT with I, J, K and L.
+KBD = {
+    "a": 22, "b": 36, "c": 34, "d": 24, "e": 14, "f": 25, "h": 27, "i": 19, "j": 28,
+    "k": 29, "l": 61, "n": 37, "o": 51, "p": 52, "q": 12, "r": 15, "s": 23, "t": 16,
+    "u": 18, "v": 35, "x": 33, " ": 67, "/": 72,
+    "SPACE": 67, "RETURN": 64, "BACK": 45, "ESC": 56, "SHIFT": 31, "CTRL": 65,
+    "ALT": 66, "LOCK": 21, "STOP": 75, "FN1": 47,
+}
+
+
+def port_replies(vm):
+    """Every ok or err line of the maintenance port so far."""
+    return [line for line in vm.lines(port=1) if line.startswith(("ok", "err"))]
+
+
+def kbd_lines(vm, lines):
+    """Sends the lines to the maintenance port in one write and returns one reply per line.
+
+    A `wait <ms>` line among them holds the next line for guest time, so
+    no check depends on host timing.
+    """
+    n = len(port_replies(vm))
+    vm.send("".join(line + "\n" for line in lines), port=1)
+    deadline = time.monotonic() + TIMEOUT
+    while len(port_replies(vm)) < n + len(lines):
+        assert time.monotonic() < deadline, vm.serial2
+        time.sleep(0.02)
+    return port_replies(vm)[n:n + len(lines)]
+
+
+def kbd_type(vm, text):
+    """Presses and releases the key of each character of `text`, in one write.
+
+    `text` is a string or a list. In a list, a name in KBD such as
+    "RETURN" stands for its key. Asserts that every reply is ok.
+    """
+    lines = []
+    for key in text:
+        num = KBD[key if key in KBD else key.lower()]
+        lines += [f"kbd {num} 1", f"kbd {num} 0"]
+    got = kbd_lines(vm, lines)
+    assert got == ["ok"] * len(lines), (got, vm.serial2)
+
+
 def stage2_checks(vm):
     """The test stage's check results as {name: marker}; asserts every check passed."""
     checks = {m["name"]: m for m in events(vm, "check", "stage2")}

@@ -2,14 +2,16 @@
 
 #include "boot.h"
 
+#include <robco/input.h>
+#include <robco/kbd.h>
 #include <robco/klibc.h>
 
 static const char *const names[POST_COUNT] = {
-    "memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio",
+    "memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio", "keyboard",
 };
 
 static const char *const labels[POST_COUNT] = {
-    "MEMORY", "VIDEO", "TIMER", "SD CARD", "FAT", "RNG", "RTC", "AUDIO",
+    "MEMORY", "VIDEO", "TIMER", "SD CARD", "FAT", "RNG", "RTC", "AUDIO", "KEYBOARD",
 };
 
 const char *post_name(unsigned probe)
@@ -107,6 +109,55 @@ void post_continue_refused(char *buf, size_t size, const post_table_t *t)
     bios_err_tag(tag, sizeof(tag), post_fatal(t));
     k_snprintf(buf, size, "Cannot continue: the POST failed at %s, %s. Use BOOT or REBOOT.",
                post_label(post_fatal_probe(t)), tag);
+}
+
+const char *post_kbd_result(int start_rc, int attach_rc)
+{
+    if (start_rc == 0) {
+        return "active";
+    }
+    if (start_rc == INPUT_ERR_NO_CHIP && attach_rc == KBD_ERR_ABSENT) {
+        return "absent";
+    }
+    return "error";
+}
+
+void post_kbd_row(post_item_t *it, int status, int start_rc, int attach_rc)
+{
+    switch (status) {
+    case INPUT_KBD_ACTIVE:
+        it->result = POST_OK;
+        k_snprintf(it->detail, sizeof(it->detail), "TCA8418");
+        break;
+    case INPUT_KBD_LOST:
+        it->result = POST_FAIL;
+        k_snprintf(it->detail, sizeof(it->detail), "not answering");
+        break;
+    case INPUT_KBD_ABSENT:
+        if (attach_rc == KBD_ERR_ABSENT) {
+            it->result = POST_ABSENT;
+            k_snprintf(it->detail, sizeof(it->detail), "no keyboard chip");
+        } else {
+            it->result = POST_FAIL;
+            k_snprintf(it->detail, sizeof(it->detail), "attach error %d", attach_rc);
+        }
+        break;
+    default:
+        it->result = POST_FAIL;
+        k_snprintf(it->detail, sizeof(it->detail), "start error %d", start_rc);
+        break;
+    }
+}
+
+void post_kbd_rerun_row(post_item_t *it, int status, int start_rc, int attach_rc,
+                        int (*chip_status)(uint8_t *flags))
+{
+    uint8_t flags;
+
+    if (status == INPUT_KBD_ACTIVE && chip_status(&flags) != 0) {
+        status = INPUT_KBD_LOST;
+    }
+    post_kbd_row(it, status, start_rc, attach_rc);
 }
 
 #if defined(ROBCO_HOST) || defined(RETROS_FAULT_MEMTEST) || \

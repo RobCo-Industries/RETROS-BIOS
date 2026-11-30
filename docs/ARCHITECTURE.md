@@ -6,16 +6,16 @@
 |---|---|---|
 | `src/main.c` | No | The boot flow, steps 1 to 8, and the marker and screen output |
 | `src/post_hw.c` | No | The self test probes |
-| `src/maint.c` | No | The input backends, the maintenance port commands and the idle loop |
+| `src/maint.c` | No | The input backends, the start of the matrix keyboard, the maintenance port commands and the idle loop |
 | `src/shell.c` | No | The emergency shell: line editor, pager and the commands |
 | `src/diag.c` | No | The diagnostics of `DIAG` on the hardware |
 | `src/bios.h` | No | State shared by the three files above |
 | `src/bootlines.c` | Yes | Every line of screen text. Lore lines are marked. The board name comes from RobCo-Core's `board_model_name()`. |
 | `src/settings.c` | Yes | The `[bios]` section of `BOOT.CFG`, through RobCo-Core's INI parser |
-| `src/post.c` | Yes | The memory test and the rules of the result table |
+| `src/post.c` | Yes | The memory test, the rules of the result table, and the keyboard row and marker word |
 | `src/boot.c` | Yes | Error codes, error lines and the boot fields of the boot info |
 | `src/bootvol.c` | Yes | The `fat` row for each `fs_mount_boot()` error, and the release of an earlier volume before a POST rerun mounts |
-| `src/shcmd.c` | Yes | The shell's command table, tokeniser, number parsing, argument checks, help text, line limit, MEM address rules, hex dump line, pager count and the sorted `DIR` listing |
+| `src/shcmd.c` | Yes | The shell's command table, tokeniser, number parsing, argument checks, help text, line limit, MEM address rules, hex dump line, pager count, the sorted `DIR` listing and the input sources the shell reads |
 | `src/diagcalc.c` | Yes | The default `DIAG MEM` window, the memory patterns and checks, the RNG statistics, the timer comparison with its limit and the SD speed |
 | `src/robco_config.h` | | Stage name, image header, slot end, version |
 | `boot/` | | `config.txt` and the default `BOOT.CFG` |
@@ -27,7 +27,7 @@ The memory test and the `DIAG MEM` patterns read through a hook in host builds, 
 
 ## Memory
 
-From RobCo-Core's [MEMORY_MAP.md](https://github.com/RobCo-Industries/RobCo-Core/blob/dc51599eda2675bf145c0c22d402547b6c7d168d/docs/spec/MEMORY_MAP.md#terminal-chain):
+From RobCo-Core's [MEMORY_MAP.md](https://github.com/RobCo-Industries/RobCo-Core/blob/5e7a2294dd080bd244bc70934184153a3734f6f3/docs/spec/MEMORY_MAP.md#terminal-chain):
 
 | Range | Use by the BIOS |
 |---|---|
