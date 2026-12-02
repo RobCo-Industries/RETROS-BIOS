@@ -106,6 +106,15 @@ def test_bad_image(board, bios_image, stage2, need_mtools, tmp_path, code):
         assert one(vm, "fallback")["reason"] == code
 
 
+def test_abi_major_2(board, bios_image, stage2, need_mtools, tmp_path):
+    """A stage built on a library before the reset says major 2."""
+    bad = patched(stage2, OFF_ABI, "<I", 2 << 16)
+    sd = card(tmp_path, {PRIMARY: bad, BACKUP: bad})
+    with booted(bios_image, board, sd) as vm:
+        check_stopped(vm, "abi", [("abi", PRIMARY), ("abi", BACKUP)])
+        assert one(vm, "fallback")["reason"] == "abi"
+
+
 def test_both_missing(board, bios_image, need_mtools, tmp_path):
     sd = card(tmp_path, {})
     with booted(bios_image, board, sd) as vm:
