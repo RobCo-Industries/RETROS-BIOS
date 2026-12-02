@@ -15,7 +15,7 @@
 
 #define ROBCO_IMG_MAGIC         RIMG_MAGIC_BOOT
 #define ROBCO_IMG_SUBTYPE       RIMG_BOOT_BIOS
-#define ROBCO_IMG_ABI_VERSION   (2 << 16)
+#define ROBCO_IMG_ABI_VERSION   (1 << 16)
 #define ROBCO_IMG_VERSION       ((RETROS_VERSION_MAJOR << 16) | (RETROS_VERSION_MINOR << 8) | \
                                  RETROS_VERSION_PATCH)
 #define ROBCO_IMG_NAME          "RETROS"

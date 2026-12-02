@@ -29,12 +29,12 @@ WORDS = [
 NAME = "fixed"
 LOAD_ADDR = 0x00200000  # MFBootAgent slot base
 SUBTYPE = 4             # RIMG_BOOT_AGENT
-ABI_VERSION = 2 << 16   # BOOT ABI major 2
+ABI_VERSION = 1 << 16   # BOOT ABI major 1
 
 # Pinned: a change in WORDS, in the fields above or in rimg.py shows here.
 SIZE = 108
-CRC = 0x457EFE67
-SHA256 = "94953799f88da7aa69e48449761d59a66f95908529e30c2c04c211d61ffba78d"
+CRC = 0x7D457514
+SHA256 = "b782d00eeb9abd5b6fc459f570847ca5338c8f6d559af7981965d357fa4d9e1d"
 
 
 def build():

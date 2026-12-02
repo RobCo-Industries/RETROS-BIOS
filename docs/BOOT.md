@@ -1,6 +1,6 @@
 # Boot flow
 
-RobCo-Core's [BOOT_PROTOCOL.md](https://github.com/RobCo-Industries/RobCo-Core/blob/5e7a2294dd080bd244bc70934184153a3734f6f3/docs/spec/BOOT_PROTOCOL.md) is the contract: where the next stage lives, the CPU state and registers at the jump, the boot info, the trust rule and the marker format. This page says what the BIOS does, step by step, and which markers it prints. Every marker starts with `@RC stage=bios` and goes to the PL011 only.
+RobCo-Core's [BOOT_PROTOCOL.md](https://github.com/RobCo-Industries/RobCo-Core/blob/5ea38909131b610b24413ec8c858d4dfedf11c05/docs/spec/BOOT_PROTOCOL.md) is the contract: where the next stage lives, the CPU state and registers at the jump, the boot info, the trust rule and the marker format. This page says what the BIOS does, step by step, and which markers it prints. Every marker starts with `@RC stage=bios` and goes to the PL011 only.
 
 ## Steps
 
@@ -12,7 +12,7 @@ RobCo-Core's [BOOT_PROTOCOL.md](https://github.com/RobCo-Industries/RobCo-Core/b
 | 4. Settings | `/ROBCO/BOOT.CFG`, section `[bios]`. A missing or bad file means defaults. A new colour scheme redraws the screen. | `config`, `settings` |
 | 5. Beep | Three tones, 800, 400 and 600 Hz, through `audio_play()`. Skipped when the setting is off or the audio probe did not pass. It plays during the key window. | `beep`, and `audio` from the library's trace backend |
 | 6. Key window | `delay_ms` long, 1 second by default. A key on the console, on the matrix keyboard or on the maintenance port, or the `shell` command on the maintenance port, ends the window and opens the emergency shell. The boot waits there until `CONTINUE`, `BOOT` or `REBOOT`. With `delay_ms = 0` the screen shows no prompt and keys do not count. The BIOS serves the script lines that came during the self test, prints `key_window ms=0`, then `key_window_end`. A `shell` command among them opens the shell. | `key_window`, `shell_request`, `key_window_end`, `shell` |
-| 7. Load | After a failed load the emergency shell opens. See [After a failure](#after-a-failure). `loader_load_fallback()` reads `/ROBCO/MFBOOT.SYS`, or `/ROBCO/MFBOOT.BAK` when the first one fails, into the slot at `0x00200000`. It expects the `BOOT` magic and ABI major 2. | `error`, `fallback`, `load` |
+| 7. Load | After a failed load the emergency shell opens. See [After a failure](#after-a-failure). `loader_load_fallback()` reads `/ROBCO/MFBOOT.SYS`, or `/ROBCO/MFBOOT.BAK` when the first one fails, into the slot at `0x00200000`. It expects the `BOOT` magic and ABI major 1. | `error`, `fallback`, `load` |
 | 8. Handoff | Unmounts the card, waits for the beep to end, copies the ATAGS or DTB to `0x00101000`, builds the boot info at `0x00100000` and enters the next stage with `robco_handoff()`. | `bootinfo`, `jump` |
 
 Settings are read before the beep, one step earlier than in the task list, so that `beep = off` can take effect.
@@ -161,7 +161,7 @@ Codes 1 to 8 are the loader's `rimg_err_t` values, with the names from IMAGE_FOR
 | `E04` | `version` | Unknown header version |
 | `E05` | `size` | `file_size` does not match the file |
 | `E06` | `bounds` | The image does not fit the slot at `0x00200000` |
-| `E07` | `abi` | ABI major is not 2 |
+| `E07` | `abi` | ABI major is not 1 |
 | `E08` | `crc` | The image CRC does not match |
 | `E16` | `memtest` | The memory test found a fault |
 | `E17` | `timer` | The system timer does not advance |

@@ -15,7 +15,7 @@
 #define BIOS_BACKUP     "/ROBCO/MFBOOT.BAK"
 #define BIOS_SLOT_BASE  0x00200000u
 #define BIOS_SLOT_SIZE  0x00200000u
-#define BIOS_NEXT_ABI   2u
+#define BIOS_NEXT_ABI   1u
 
 /*
  * Error codes. 1 to 8 are the rimg_err_t values of the loader, with the
