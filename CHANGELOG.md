@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Added
 
 - RobCo-Core moves to `5ea3890`. Its boot info block is version 1 and its `BOOT` images carry ABI major 1. Both were 2. RETROS-BIOS seals its own image with major 1 and asks major 1 of the boot agent. A boot agent built with an earlier library says major 2 and is refused with `E07`: build both stages on the same library. No field of the boot info block moves, and no screen changes. The library also moves the `ROM1` and `ROBCO78` images to ABI major 1, and adds console brightness, holotape data, audio, text and label images, the card check commands of its tools and spec text. No file of the BIOS follows from those.
