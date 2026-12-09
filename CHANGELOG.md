@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- RobCo-Core is now at `99a7d1a`, the commit of the library's 0.1.0. No source file changed with the move.
 - The BIOS starts the hardware RNG in step 1, so it warms up before the self test reads it. The `rng` probe's marker gains `us`, the time the probe took, and `since_us`, the time since the start of the generator.
 - RobCo-Core is now at `dc51599`. Its input library gains a switch event, four dials, the key codes `light` and `power`, a backend for buttons and a switch on a port expander, and the key value `INPUT_LOST` for a key whose source was lost. Its script channel takes `switch <i> <pos>` and `dial <i> <n>`. Its RNG driver gains reads that take the caller's time limit. The BIOS still takes a character or a key press and nothing else. No source file changed with the move.
 - RobCo-Core is now at `9f45fcc`. Its RNG driver waits for a word by time, up to 3 s on the system timer, where it gave up after a million status reads. A real generator gives no word while it warms up after its start, so the `rng` probe of the self test could fail on a real board although the generator was sound. The probe failed this way on a Raspberry Pi Zero W on 2026-11-27, before this change. With the change, the probe passed on a Raspberry Pi Zero W on 2026-11-28, in three boots.
